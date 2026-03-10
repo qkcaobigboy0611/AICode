@@ -1,0 +1,65 @@
+name: Daily AI Resources Update
+
+on:
+  schedule:
+    # 每天早上9点运行 (UTC时间，根据需要调整)
+    # 北京时间 UTC+8，所以 01:00 UTC = 09:00 北京时间
+    - cron: '0 1 * * *'
+  workflow_dispatch:  # 允许手动触发
+    inputs:
+      reason:
+        description: '手动触发原因'
+        required: false
+        default: '手动更新'
+
+jobs:
+  update-resources:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: 检出代码
+      uses: actions/checkout@v3
+      with:
+        fetch-depth: 0  # 获取所有历史记录
+
+    - name: 设置Git用户
+      run: |
+        git config --global user.name "GitHub Actions Bot"
+        git config --global user.email "actions@github.com"
+
+    - name: 运行更新脚本
+      run: |
+        chmod +x ./update-resources.sh
+        ./update-resources.sh
+
+    - name: 检查是否有更改
+      id: check_changes
+      run: |
+        if git status --porcelain | grep -q "ai-learning-resources-zh.md"; then
+          echo "changes_detected=true" >> $GITHUB_OUTPUT
+          echo "检测到文件更改"
+        else
+          echo "changes_detected=false" >> $GITHUB_OUTPUT
+          echo "未检测到文件更改"
+        fi
+
+    - name: 推送更改
+      if: steps.check_changes.outputs.changes_detected == 'true'
+      run: |
+        git add ai-learning-resources-zh.md
+        git commit -m "自动更新: AI学习资源列表 $(date +%Y-%m-%d)"
+        git push
+
+    - name: 上传更新日志
+      uses: actions/upload-artifact@v3
+      with:
+        name: update-log
+        path: update.log
+        retention-days: 7
+
+    - name: 发送通知 (可选)
+      if: steps.check_changes.outputs.changes_detected == 'true'
+      run: |
+        echo "AI学习资源列表已更新于 $(date)"
+        # 这里可以添加通知逻辑，如发送邮件、Slack消息等
+        # 例如使用 GitHub Actions 的通知功能
